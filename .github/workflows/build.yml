@@ -1,0 +1,41 @@
+name: build-dylib
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build iOS dylib (arm64)
+        run: |
+          set -euo pipefail
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          echo "SDK=$SDK"
+          xcrun --sdk iphoneos clang \
+            -arch arm64 \
+            -miphoneos-version-min=15.0 \
+            -isysroot "$SDK" \
+            -dynamiclib -O2 -fPIC \
+            -install_name @executable_path/Frameworks/botcheat.dylib \
+            botcheat.c -o botcheat.dylib
+          file botcheat.dylib
+          lipo -info botcheat.dylib
+          otool -L botcheat.dylib
+          codesign --force --sign - botcheat.dylib || true
+
+      - name: Pack
+        run: |
+          zip -9 botcheat.zip botcheat.dylib
+          shasum -a 256 botcheat.dylib > botcheat.sha256
+          cat botcheat.sha256
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: botcheat-dylib
+          path: |
+            botcheat.dylib
+            botcheat.zip
+            botcheat.sha256
